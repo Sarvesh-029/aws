@@ -350,7 +350,12 @@ export default function HomePage() {
             )}
 
             {activeTab === "precautions" && (
-              <PrecautionPanel cityLevel={focusedCityRisk.level} t={t} />
+              <PrecautionPanel
+                cityLevel={focusedCityRisk.level}
+                cityName={focusedCityName}
+                lang={lang}
+                t={t}
+              />
             )}
           </div>
         </aside>

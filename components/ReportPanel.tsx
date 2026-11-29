@@ -14,7 +14,7 @@ import {
 import { riskLevelLabel, type Translations } from "@/lib/i18n";
 import { RISK_COLORS, type RiskLevel } from "@/lib/risk";
 import {
-  compressImageToThumbnail,
+  prepareImageForUpload,
   postSharedReport,
   uploadPhotoToS3,
   type FloodReport,
@@ -64,6 +64,8 @@ export default function ReportPanel({
   const [description, setDescription] = useState<string>("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [fallbackThumbnail, setFallbackThumbnail] = useState<string | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<FloodReport | null>(null);
@@ -75,16 +77,29 @@ export default function ReportPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     setErrorMsg(null);
-    setSelectedFile(file);
+    setProcessingPhoto(true);
     try {
-      const thumb = await compressImageToThumbnail(file, 150, 20000);
-      setPreviewUrl(thumb);
-    } catch {
-      setErrorMsg("Could not process selected image.");
+      const prepared = await prepareImageForUpload(file);
+      setSelectedFile(prepared.file);
+      setPreviewUrl(prepared.previewUrl);
+      setFallbackThumbnail(prepared.fallbackThumbnail);
+    } catch (err) {
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      setFallbackThumbnail(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not process selected image."
+      );
+    } finally {
+      setProcessingPhoto(false);
     }
   };
 
-  const canSubmit = !submitting && (Boolean(selectedFile) || description.trim().length > 0);
+  const canSubmit =
+    !submitting &&
+    !processingPhoto &&
+    (Boolean(selectedFile) || description.trim().length > 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,12 +115,15 @@ export default function ReportPanel({
       let photoKey: string | undefined;
       let thumbnail: string | undefined;
 
-      if (selectedFile && previewUrl) {
+      if (selectedFile) {
         const formData = new FormData();
         formData.append("image", selectedFile);
 
         const res = await fetch("/api/analyze", { method: "POST", body: formData });
-        if (!res.ok) throw new Error(`Analysis failed (${res.status})`);
+        if (!res.ok) {
+          const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errJson.error || `Analysis failed (${res.status})`);
+        }
 
         const data = (await res.json()) as {
           waterPresent: boolean;
@@ -119,7 +137,7 @@ export default function ReportPanel({
         waterPresent = data.waterPresent;
         demoMode = Boolean(data.demoMode);
         photoKey = (await uploadPhotoToS3(selectedFile)) ?? undefined;
-        thumbnail = photoKey ? undefined : previewUrl;
+        thumbnail = photoKey ? undefined : (fallbackThumbnail ?? undefined);
       }
 
       const updated = await postSharedReport({
@@ -140,6 +158,7 @@ export default function ReportPanel({
       setDescription("");
       setSelectedFile(null);
       setPreviewUrl(null);
+      setFallbackThumbnail(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to submit report.");
@@ -217,34 +236,50 @@ export default function ReportPanel({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
-          capture="environment"
+          name="photo"
+          accept="image/*"
           onChange={handleFileChange}
-          className="hidden"
+          aria-invalid={Boolean(errorMsg)}
+          aria-describedby={errorMsg ? "report-photo-error" : undefined}
+          className="sr-only"
           id="flood-photo-input"
         />
         <label
           htmlFor="flood-photo-input"
-          className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border border-dashed border-cyan-500/40 bg-cyan-950/20 hover:bg-cyan-950/35 text-cyan-200 font-semibold text-xs cursor-pointer transition-colors"
+          className="flex items-center justify-center gap-2 w-full min-h-[48px] py-2.5 px-3 rounded-xl border border-dashed border-cyan-500/40 bg-cyan-950/20 hover:bg-cyan-950/35 text-cyan-200 font-semibold text-xs cursor-pointer transition-colors"
         >
-          <Camera className="w-4 h-4 text-cyan-400" />
-          {t.takeOrUploadPhoto} (Optional)
+          {processingPhoto ? (
+            <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+          ) : (
+            <Camera className="w-4 h-4 text-cyan-400" />
+          )}
+          {processingPhoto ? "Optimizing photo..." : `${t.takeOrUploadPhoto} (Optional)`}
         </label>
 
-        {previewUrl && (
+        {selectedFile && (
           <div className="flex items-center gap-3 p-2 rounded-xl bg-slate-800/70 border border-slate-700">
-            <img
-              src={previewUrl}
-              alt="Flood preview"
-              className="w-14 h-14 rounded-lg object-cover shrink-0 border border-slate-600"
-            />
+            {previewUrl ? (
+              <img
+                src={previewUrl}
+                alt="Flood preview"
+                className="w-14 h-14 rounded-lg object-cover shrink-0 border border-slate-600"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center border border-slate-600">
+                <Camera className="w-5 h-5 text-slate-400" />
+              </div>
+            )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-white truncate">{selectedFile?.name}</p>
+              <p className="text-xs font-medium text-white truncate">{selectedFile.name}</p>
+              <p className="text-[11px] text-slate-400">
+                {(selectedFile.size / 1024).toFixed(0)} KB
+              </p>
               <button
                 type="button"
                 onClick={() => {
                   setSelectedFile(null);
                   setPreviewUrl(null);
+                  setFallbackThumbnail(null);
                   if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
                 className="text-[11px] text-red-300 hover:underline mt-0.5"
@@ -319,7 +354,12 @@ export default function ReportPanel({
         </button>
 
         {errorMsg && (
-          <p className="text-xs text-red-300 bg-red-950/40 border border-red-500/30 rounded-xl px-3 py-2">
+          <p
+            id="report-photo-error"
+            role="status"
+            aria-live="polite"
+            className="text-xs text-red-300 bg-red-950/40 border border-red-500/30 rounded-xl px-3 py-2"
+          >
             {errorMsg}
           </p>
         )}

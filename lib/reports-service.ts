@@ -1,6 +1,7 @@
 import type { Report } from "@prisma/client";
 import { prisma } from "./prisma";
 import { sanitizeText } from "./security";
+import { validateImageBuffer } from "./image-validation";
 
 export const VALID_REPORT_TYPES = [
   "waterlogging",
@@ -185,14 +186,15 @@ export function validateCreateReport(
     }
     const trimmedImg = rawImg.trim();
     if (trimmedImg.startsWith("data:")) {
-      const allowed = ALLOWED_IMAGE_DATA_PREFIXES.some((p) =>
-        trimmedImg.toLowerCase().startsWith(p)
+      const lower = trimmedImg.toLowerCase();
+      const matchedPrefix = ALLOWED_IMAGE_DATA_PREFIXES.find((p) =>
+        lower.startsWith(p)
       );
-      if (!allowed) {
+      if (!matchedPrefix) {
         return {
           ok: false,
           error: "Unsupported image format. Use JPEG, PNG, or WebP.",
-          status: 400,
+          status: 415,
         };
       }
       if (trimmedImg.length > MAX_IMAGE_DATA_URL_BYTES) {
@@ -200,6 +202,21 @@ export function validateCreateReport(
           ok: false,
           error: "Inline image exceeds size limit (28KB).",
           status: 413,
+        };
+      }
+      const b64 = trimmedImg.slice(matchedPrefix.length);
+      const buf = Buffer.from(b64, "base64");
+      const declaredMime = matchedPrefix.slice("data:".length, -";base64,".length);
+      const imgValidation = validateImageBuffer(
+        new Uint8Array(buf),
+        declaredMime,
+        MAX_IMAGE_DATA_URL_BYTES
+      );
+      if (!imgValidation.ok) {
+        return {
+          ok: false,
+          error: imgValidation.error,
+          status: imgValidation.status,
         };
       }
       imageUrl = trimmedImg;

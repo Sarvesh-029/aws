@@ -12,7 +12,6 @@ FloodLoop AI is a mobile-first, installable web application (PWA) that helps peo
 **Live demos**
 
 - AWS Amplify: <https://feature-neon-postgres.d1svf03szt8frd.amplifyapp.com>
-- Vercel: <https://aws-six-zeta.vercel.app>
 
 ---
 
@@ -82,9 +81,6 @@ flowchart LR
 
     App -->|Reports, subscriptions| DB[(PostgreSQL via Prisma)]
     App -->|Presigned upload| S3[Amazon S3]
-    App -->|Vision analysis| Bedrock[Amazon Bedrock]
-    App -->|Fallback analysis| Rekognition[Amazon Rekognition]
-    App -->|Safety chat| Gemini[Google Gemini]
     App -->|Alert emails| Email[Amazon SES / SMTP]
 ```
 
@@ -132,8 +128,6 @@ Set these values in `.env.local` for local development, or in the AWS Amplify en
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | Yes | Database connection string. Use `file:./dev.db` locally and a hosted PostgreSQL URL in production. |
-| `ANALYZE_PROVIDER` | No | `bedrock`, `rekognition`, or `mock`. Defaults to `mock`. |
-| `BEDROCK_MODEL_ID` | With Bedrock | Vision-capable Bedrock model ID. |
 | `AWS_REGION` | With AWS services | AWS region, for example `ap-south-1`. |
 | `S3_BUCKET` | With photo uploads | Private S3 bucket for report photos. |
 | `LLM_PROVIDER` | With chatbot | Set to `gemini`. |
@@ -208,18 +202,6 @@ Set `EMAIL_PROVIDER` to one of:
 - `smtp` for any SMTP server.
 - `console` (default) logs emails, including confirmation and unsubscribe links, to the server console. Use this for local development.
 
----
-
-## Safety Assistant
-
-The assistant runs server-side only. `lib/llm.ts` builds the Gemini `systemInstruction` from the following, all sourced from `lib/i18n.ts`, plus the user's current `riskLevel`:
-
-- Do's and Don'ts during floods
-- River flood safety
-- Ghat landslide safety
-- Emergency helplines
-
-To customize it, edit `SAFETY_ASSISTANT_SYSTEM_PROMPT` in `lib/llm.ts` and `chatChips` in `lib/i18n.ts`.
 
 ---
 

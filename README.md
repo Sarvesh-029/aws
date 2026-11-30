@@ -43,10 +43,8 @@ FloodLoop AI is a mobile-first, installable web application (PWA) that helps peo
 | **Flood-risk map** | Interactive map of flood hotspots across six regions (Mumbai, Thane, Pune, Kolhapur, Sangli, Chiplun) built with Leaflet and OpenStreetMap. Each hotspot carries a 0–100 risk score. |
 | **Regional dashboard** | Statewide risk summary, per-region status, and the five highest-risk locations, with a rainfall simulation mode for what-if exploration. |
 | **Community reports** | Submit flood observations with location, type, severity, and optional photos. Reports are public, paginated, and filterable. |
-| **AI image analysis** | Assess uploaded flood scenes with Amazon Bedrock or Amazon Rekognition. |
 | **Safe route planning** | Computes 2–3 de-duplicated routes per request for `bike`, `car`, `bus`, or `walk`, each with a 0–100 safety score based on flood-risk exposure. |
 | **Weather context** | Current conditions and a six-hour rainfall outlook for the selected location via Open-Meteo. |
-| **Safety Assistant** | Gemini-powered chatbot grounded in FloodLoop precaution guidance and the user's current risk level. |
 | **Email alerts** | Double opt-in subscriptions for severe flood reports, filterable by district or area. |
 | **Multilingual UI** | English, Marathi, and Hindi. |
 | **Progressive Web App** | Installable on mobile and desktop. |
@@ -65,7 +63,6 @@ FloodLoop AI is a mobile-first, installable web application (PWA) that helps peo
 | Database | Prisma ORM with SQLite (local) and PostgreSQL (production) |
 | Hosting | AWS Amplify Hosting |
 | Object storage | Amazon S3 (private report photos) |
-| Image analysis | Amazon Bedrock, Amazon Rekognition |
 | Conversational AI | Google Gemini |
 | Email | Amazon SES, SMTP, or console logging |
 | Weather, geocoding, routing | Open-Meteo, Nominatim, OSRM |

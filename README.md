@@ -25,7 +25,6 @@ FloodLoop AI is a mobile-first, installable web application (PWA) for exploring 
 - [Database](#database)
 - [API Reference](#api-reference)
 - [Email Alerts](#email-alerts)
-- [Safety Assistant](#safety-assistant)
 - [Project Structure](#project-structure)
 - [Scripts](#scripts)
 - [Deployment](#deployment)
@@ -58,8 +57,6 @@ FloodLoop AI is a mobile-first, installable web application (PWA) for exploring 
 | Database | Prisma ORM with SQLite locally and PostgreSQL in production |
 | Hosting | AWS Amplify Hosting |
 | Object storage | Amazon S3 for private report photos |
-| Image analysis | Amazon Bedrock or Amazon Rekognition; mock provider for demos |
-| Conversational AI | Google Gemini with provider fallbacks |
 | Email | Amazon SES, SMTP, or console logging |
 | Weather, geocoding, routing | Open-Meteo, Nominatim, and OSRM |
 | Testing | Vitest |
@@ -73,12 +70,10 @@ flowchart LR
     App --> Weather[Open-Meteo]
     App --> Geocode[Nominatim]
     App --> Routes[OSRM]
-    App --> LLM[Gemini Safety Assistant]
-
+    
     App -->|Reports and subscriptions| DB[(SQLite / PostgreSQL via Prisma)]
     App -->|Presigned upload| S3[Amazon S3]
-    App -->|Image analysis| AWS[Bedrock / Rekognition]
-    App -->|Alert email| Email[SES / SMTP]
+       App -->|Alert email| Email[SES / SMTP]
 ```
 
 ## Getting Started
@@ -87,7 +82,7 @@ flowchart LR
 
 - Node.js 20 or later
 - npm
-- Optional AWS resources, S3 bucket, IAM role, or Gemini API key
+- Optional AWS resources, S3 bucket, IAM role
 
 The app can run locally in demo mode when external credentials are not configured.
 
@@ -127,8 +122,6 @@ Set values in `.env.local` for local development or in AWS Amplify environment v
 |---|---|---|
 | `DATABASE_URL` | Yes | Use `file:./dev.db` locally and a hosted PostgreSQL URL in production. |
 | `AWS_REGION` | With AWS services | AWS region, for example `ap-south-1`. |
-| `ANALYZE_PROVIDER` | No | `mock`, `bedrock`, or `rekognition`. Defaults conceptually to the configured demo provider. |
-| `BEDROCK_MODEL_ID` | With Bedrock | Vision-capable Bedrock model identifier. |
 | `S3_BUCKET` | With photo uploads | Private S3 bucket for report photos. |
 | `LLM_PROVIDER` | With chatbot | Set to `gemini`. |
 | `LLM_API_KEY` | With chatbot | Google AI Studio API key. Server-side only. |
@@ -197,11 +190,6 @@ Set `EMAIL_PROVIDER` to:
 - `smtp` for an SMTP server.
 - `console` to print confirmation and unsubscribe links to the server console. This is the safest local-development default.
 
-## Safety Assistant
-
-The assistant accepts a risk level, language, chat history, and the current user message. Gemini is used when configured; configured fallbacks or demo responses keep the interface usable when an AI provider is unavailable.
-
-The assistant is a prototype and may provide incomplete or incorrect guidance. It must not replace emergency services or official disaster-management advice.
 
 ## Project Structure
 

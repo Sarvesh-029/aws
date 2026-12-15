@@ -1,4 +1,5 @@
 import { haversineMeters } from "./geo";
+import { isReportExpired } from "./report-ttl";
 import type { RiskLevel } from "./risk";
 
 export interface FloodReport {
@@ -22,13 +23,16 @@ export interface FloodReport {
 
 const OFFLINE_CACHE_KEY = "floodloop_reports_cache_v3";
 const VERIFICATION_RADIUS_M = 300;
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+export function pruneExpiredReports(
+  reports: FloodReport[],
+  now: number = Date.now()
+): FloodReport[] {
+  return reports.filter((r) => !isReportExpired(r.createdAt, now));
+}
 
 export function recomputeVerifications(reports: FloodReport[]): FloodReport[] {
-  const cutoff = Date.now() - TWENTY_FOUR_HOURS_MS;
-  const active = reports.filter(
-    (r) => new Date(r.createdAt).getTime() >= cutoff
-  );
+  const active = pruneExpiredReports(reports);
 
   return active.map((report) => {
     if (report.waterPresent) {
@@ -130,7 +134,7 @@ export async function fetchSharedReports(): Promise<FloodReport[]> {
   const res = await fetch("/api/reports?limit=50", { cache: "no-store" });
   if (!res.ok) throw new Error(`Failed to load reports (${res.status})`);
   const data = (await res.json()) as { reports: FloodReport[] };
-  const reports = data.reports ?? [];
+  const reports = pruneExpiredReports(data.reports ?? []);
   saveOfflineReports(reports);
   return reports;
 }
@@ -156,7 +160,7 @@ export async function postSharedReport(
   if (!res.ok) {
     throw new Error(data.error || `HTTP ${res.status}`);
   }
-  const reports = data.reports ?? [];
+  const reports = pruneExpiredReports(data.reports ?? []);
   saveOfflineReports(reports);
   return reports;
 }

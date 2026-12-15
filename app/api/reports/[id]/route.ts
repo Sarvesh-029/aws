@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { toPublicReport } from "@/lib/reports-service";
+import { isReportExpired } from "@/lib/report-ttl";
 
 export async function GET(
   _req: NextRequest,
@@ -17,7 +18,7 @@ export async function GET(
       where: { id: cleanId },
     });
 
-    if (!report) {
+    if (!report || isReportExpired(report.createdAt)) {
       return NextResponse.json({ error: "Report not found." }, { status: 404 });
     }
 

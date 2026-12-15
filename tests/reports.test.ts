@@ -36,6 +36,13 @@ vi.mock("@/lib/prisma", () => ({
           if (where?.status) {
             filtered = filtered.filter((r) => r.status === where.status);
           }
+          const createdAtFilter = where?.createdAt as { gte?: Date } | undefined;
+          if (createdAtFilter?.gte instanceof Date) {
+            const gteMs = createdAtFilter.gte.getTime();
+            filtered = filtered.filter(
+              (r) => new Date(r.createdAt as string | Date).getTime() >= gteMs
+            );
+          }
           const start = skip ?? 0;
           const end = start + (take ?? 50);
           return filtered.slice(start, end);
@@ -48,6 +55,13 @@ vi.mock("@/lib/prisma", () => ({
         }
         if (where?.status) {
           filtered = filtered.filter((r) => r.status === where.status);
+        }
+        const createdAtFilter = where?.createdAt as { gte?: Date } | undefined;
+        if (createdAtFilter?.gte instanceof Date) {
+          const gteMs = createdAtFilter.gte.getTime();
+          filtered = filtered.filter(
+            (r) => new Date(r.createdAt as string | Date).getTime() >= gteMs
+          );
         }
         return filtered.length;
       }),
@@ -117,5 +131,69 @@ describe("Feature 1: /api/reports", () => {
       params: Promise.resolve({ id: "nonexistent" }),
     });
     expect(res.status).toBe(404);
+  });
+
+  it("excludes reports older than 24h from GET /api/reports and total", async () => {
+    const now = Date.now();
+    const hour = 60 * 60 * 1000;
+    const makeReport = (id: string, hoursAgo: number) => {
+      const ts = new Date(now - hoursAgo * hour);
+      return {
+        id,
+        type: "waterlogging",
+        description: `Report ${hoursAgo}h ago`,
+        latitude: 19.076,
+        longitude: 72.8777,
+        severity: "medium",
+        imageUrl: null,
+        status: "active",
+        waterPresent: true,
+        verified: true,
+        demoMode: false,
+        createdAt: ts,
+        updatedAt: ts,
+      };
+    };
+
+    mockReports.push(
+      makeReport("rep-2h", 2),
+      makeReport("rep-23h", 23),
+      makeReport("rep-25h", 25)
+    );
+
+    const req = new NextRequest("http://localhost:3000/api/reports");
+    const res = await getReports(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    const ids = json.reports.map((r: { id: string }) => r.id);
+    expect(ids).toEqual(["rep-2h", "rep-23h"]);
+    expect(json.total).toBe(2);
+  });
+
+  it("returns 404 from GET /api/reports/[id] for a 30h-old report", async () => {
+    const ts = new Date(Date.now() - 30 * 60 * 60 * 1000);
+    mockReports.push({
+      id: "rep-30h",
+      type: "waterlogging",
+      description: "Old report",
+      latitude: 19.076,
+      longitude: 72.8777,
+      severity: "low",
+      imageUrl: null,
+      status: "active",
+      waterPresent: true,
+      verified: true,
+      demoMode: false,
+      createdAt: ts,
+      updatedAt: ts,
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/reports/rep-30h");
+    const res = await getReportById(req, {
+      params: Promise.resolve({ id: "rep-30h" }),
+    });
+    expect(res.status).toBe(404);
+    const json = await res.json();
+    expect(json.error).toBe("Report not found.");
   });
 });

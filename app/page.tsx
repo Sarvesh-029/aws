@@ -22,7 +22,12 @@ import {
   type SimulateRegionOption,
   type WeatherSnapshot,
 } from "@/lib/risk";
-import { fetchSharedReports, loadOfflineReports, type FloodReport } from "@/lib/store";
+import {
+  fetchSharedReports,
+  loadOfflineReports,
+  pruneExpiredReports,
+  type FloodReport,
+} from "@/lib/store";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -153,9 +158,16 @@ export default function HomePage() {
     pollRef.current = setInterval(() => {
       void refreshReports();
     }, 30000);
+    const pruneInterval = setInterval(() => {
+      setReports((prev) => {
+        const pruned = pruneExpiredReports(prev);
+        return pruned.length === prev.length ? prev : pruned;
+      });
+    }, 60000);
     return () => {
       active = false;
       if (pollRef.current) clearInterval(pollRef.current);
+      clearInterval(pruneInterval);
     };
   }, [refreshReports]);
 

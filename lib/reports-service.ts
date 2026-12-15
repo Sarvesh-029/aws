@@ -2,6 +2,7 @@ import type { Report } from "@prisma/client";
 import { prisma } from "./prisma";
 import { sanitizeText } from "./security";
 import { validateImageBuffer } from "./image-validation";
+import { reportCutoff } from "./report-ttl";
 
 export const VALID_REPORT_TYPES = [
   "waterlogging",
@@ -269,7 +270,9 @@ export async function listReports(params: ReportFilterParams = {}) {
   const limit = Math.min(Math.max(1, params.limit ?? 50), 100);
   const offset = Math.max(0, params.offset ?? 0);
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = {
+    createdAt: { gte: reportCutoff() },
+  };
   if (params.type && VALID_REPORT_TYPES.includes(params.type as ReportType)) {
     where.type = params.type;
   }

@@ -43,6 +43,17 @@ function getSessionSecret(): string | null {
   return secret && secret.length > 0 ? secret : null;
 }
 
+export function getMissingAdminAuthEnvVars(): string[] {
+  const missing: string[] = [];
+  if (!process.env.ADMIN_PASSWORD) {
+    missing.push("ADMIN_PASSWORD");
+  }
+  if (!getSessionSecret()) {
+    missing.push("ADMIN_SESSION_SECRET");
+  }
+  return missing;
+}
+
 async function importHmacKey(secret: string): Promise<CryptoKey> {
   return crypto.subtle.importKey(
     "raw",

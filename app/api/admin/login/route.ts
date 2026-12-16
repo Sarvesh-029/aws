@@ -3,6 +3,7 @@ import {
   ADMIN_COOKIE_NAME,
   ADMIN_SESSION_TTL_SECONDS,
   createAdminSessionToken,
+  getMissingAdminAuthEnvVars,
   verifyAdminPassword,
 } from "@/lib/admin-auth";
 import { getClientIp, isRateLimited } from "@/lib/security";
@@ -47,7 +48,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET?.trim()) {
+  const missingEnvVars = getMissingAdminAuthEnvVars();
+  if (missingEnvVars.length > 0) {
+    console.error(
+      `[POST /api/admin/login] Missing required server environment variable(s): ${missingEnvVars.join(", ")}`
+    );
     return NextResponse.json(
       { error: "Admin authentication is not configured on this server." },
       { status: 500 }

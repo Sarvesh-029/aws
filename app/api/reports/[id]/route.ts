@@ -18,7 +18,11 @@ export async function GET(
       where: { id: cleanId },
     });
 
-    if (!report || isReportExpired(report.createdAt)) {
+    if (
+      !report ||
+      isReportExpired(report.createdAt) ||
+      report.verificationStatus === "REJECTED"
+    ) {
       return NextResponse.json({ error: "Report not found." }, { status: 404 });
     }
 

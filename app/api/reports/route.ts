@@ -1,44 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, isRateLimited } from "@/lib/security";
 import {
+  attachPresignedUrls,
   listReports,
   toPublicReport,
   validateCreateReport,
   type CreateReportInput,
-  type PublicReportDTO,
 } from "@/lib/reports-service";
 import { notifySubscribersForReport } from "@/lib/alerts-service";
 
 const MAX_REQUEST_BYTES = 64 * 1024; // 64KB
 const RATE_LIMIT_MAX = 15;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
-
-async function attachPresignedUrls(
-  reports: PublicReportDTO[]
-): Promise<PublicReportDTO[]> {
-  const bucket = process.env.S3_BUCKET?.trim();
-  if (!bucket) return reports;
-  const region = process.env.AWS_REGION?.trim() || "ap-south-1";
-  const s3 = new S3Client({ region });
-  return Promise.all(
-    reports.map(async (rep) => {
-      if (!rep.imageUrl || !rep.imageUrl.startsWith("reports/")) return rep;
-      try {
-        const url = await getSignedUrl(
-          s3,
-          new GetObjectCommand({ Bucket: bucket, Key: rep.imageUrl }),
-          { expiresIn: 900 }
-        );
-        return { ...rep, photoUrl: url };
-      } catch {
-        return rep;
-      }
-    })
-  );
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -129,7 +103,10 @@ export async function POST(req: NextRequest) {
         severity: validation.data.severity,
         imageUrl: validation.data.imageUrl,
         waterPresent: validation.data.waterPresent,
-        verified: validation.data.verified,
+        verificationStatus: "PENDING",
+        verifiedBy: null,
+        verifiedAt: null,
+        rejectionReason: null,
         demoMode: validation.data.demoMode,
         status: "active",
       },

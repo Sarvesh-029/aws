@@ -257,7 +257,7 @@ export default function HomePage() {
       hazardType: hr.hotspot.hazardType,
     }));
     const reportZones: HazardZone[] = reports
-      .filter((r) => r.verified)
+      .filter((r) => r.verificationStatus === "VERIFIED")
       .map((r) => ({
         id: r.id,
         name: "Reported Flood Zone",

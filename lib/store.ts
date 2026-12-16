@@ -1,4 +1,3 @@
-import { haversineMeters } from "./geo";
 import { isReportExpired } from "./report-ttl";
 import type { RiskLevel } from "./risk";
 
@@ -16,13 +15,12 @@ export interface FloodReport {
   waterPresent: boolean;
   severity: RiskLevel;
   reason: string;
-  verified: boolean;
+  verificationStatus: "PENDING" | "VERIFIED";
   demoMode?: boolean;
   createdAt: string;
 }
 
 const OFFLINE_CACHE_KEY = "floodloop_reports_cache_v3";
-const VERIFICATION_RADIUS_M = 300;
 
 export function pruneExpiredReports(
   reports: FloodReport[],
@@ -31,30 +29,17 @@ export function pruneExpiredReports(
   return reports.filter((r) => !isReportExpired(r.createdAt, now));
 }
 
-export function recomputeVerifications(reports: FloodReport[]): FloodReport[] {
-  const active = pruneExpiredReports(reports);
-
-  return active.map((report) => {
-    if (report.waterPresent) {
-      return { ...report, verified: true };
-    }
-    const nearbyCount = active.filter(
-      (other) =>
-        haversineMeters(
-          { lat: report.lat, lng: report.lng },
-          { lat: other.lat, lng: other.lng }
-        ) <= VERIFICATION_RADIUS_M
-    ).length;
-    return { ...report, verified: nearbyCount >= 2 };
-  });
-}
-
 export function loadOfflineReports(): FloodReport[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(OFFLINE_CACHE_KEY);
     if (!raw) return [];
-    return recomputeVerifications(JSON.parse(raw) as FloodReport[]);
+    const parsed = JSON.parse(raw) as FloodReport[];
+    return pruneExpiredReports(parsed).map((r) => ({
+      ...r,
+      verificationStatus:
+        r.verificationStatus === "VERIFIED" ? "VERIFIED" : "PENDING",
+    }));
   } catch {
     return [];
   }
@@ -140,7 +125,7 @@ export async function fetchSharedReports(): Promise<FloodReport[]> {
 }
 
 export async function postSharedReport(
-  report: Omit<FloodReport, "id" | "createdAt" | "verified">
+  report: Omit<FloodReport, "id" | "createdAt" | "verificationStatus">
 ): Promise<FloodReport[]> {
   const res = await fetch("/api/reports", {
     method: "POST",

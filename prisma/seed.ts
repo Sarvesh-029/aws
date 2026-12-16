@@ -13,7 +13,9 @@ const INITIAL_REPORTS = [
     severity: "high",
     status: "active",
     waterPresent: true,
-    verified: true,
+    verificationStatus: "VERIFIED" as const,
+    verifiedBy: "seed",
+    verifiedAt: new Date(),
     demoMode: true,
   },
   {
@@ -26,7 +28,9 @@ const INITIAL_REPORTS = [
     severity: "severe",
     status: "active",
     waterPresent: true,
-    verified: true,
+    verificationStatus: "VERIFIED" as const,
+    verifiedBy: "seed",
+    verifiedAt: new Date(),
     demoMode: true,
   },
   {
@@ -39,7 +43,9 @@ const INITIAL_REPORTS = [
     severity: "high",
     status: "active",
     waterPresent: true,
-    verified: true,
+    verificationStatus: "VERIFIED" as const,
+    verifiedBy: "seed",
+    verifiedAt: new Date(),
     demoMode: true,
   },
   {
@@ -52,7 +58,9 @@ const INITIAL_REPORTS = [
     severity: "medium",
     status: "active",
     waterPresent: false,
-    verified: true,
+    verificationStatus: "VERIFIED" as const,
+    verifiedBy: "seed",
+    verifiedAt: new Date(),
     demoMode: true,
   },
 ];

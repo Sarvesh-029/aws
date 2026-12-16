@@ -1,3 +1,5 @@
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { Report } from "@prisma/client";
 import { prisma } from "./prisma";
 import { sanitizeText } from "./security";
@@ -29,7 +31,7 @@ export interface PublicReportDTO {
   imageUrl: string | null;
   status: ReportStatus;
   waterPresent: boolean;
-  verified: boolean;
+  verificationStatus: "PENDING" | "VERIFIED";
   demoMode: boolean;
   createdAt: string;
   updatedAt: string;
@@ -61,7 +63,7 @@ export function toPublicReport(row: Report): PublicReportDTO {
     imageUrl: row.imageUrl ?? null,
     status,
     waterPresent: row.waterPresent,
-    verified: row.verified,
+    verificationStatus: row.verificationStatus === "VERIFIED" ? "VERIFIED" : "PENDING",
     demoMode: row.demoMode,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -100,7 +102,6 @@ export interface ValidationResult {
     severity: ReportSeverity;
     imageUrl: string | null;
     waterPresent: boolean;
-    verified: boolean;
     demoMode: boolean;
   };
 }
@@ -249,7 +250,6 @@ export function validateCreateReport(
       severity,
       imageUrl,
       waterPresent,
-      verified: waterPresent,
       demoMode: Boolean(body.demoMode),
     },
   };
@@ -272,6 +272,7 @@ export async function listReports(params: ReportFilterParams = {}) {
 
   const where: Record<string, unknown> = {
     createdAt: { gte: reportCutoff() },
+    verificationStatus: { in: ["PENDING", "VERIFIED"] },
   };
   if (params.type && VALID_REPORT_TYPES.includes(params.type as ReportType)) {
     where.type = params.type;
@@ -312,4 +313,28 @@ export async function listReports(params: ReportFilterParams = {}) {
     limit,
     offset,
   };
+}
+
+export async function attachPresignedUrls<
+  T extends { imageUrl: string | null; photoUrl?: string }
+>(reports: T[]): Promise<T[]> {
+  const bucket = process.env.S3_BUCKET?.trim();
+  if (!bucket) return reports;
+  const region = process.env.AWS_REGION?.trim() || "ap-south-1";
+  const s3 = new S3Client({ region });
+  return Promise.all(
+    reports.map(async (rep) => {
+      if (!rep.imageUrl || !rep.imageUrl.startsWith("reports/")) return rep;
+      try {
+        const url = await getSignedUrl(
+          s3,
+          new GetObjectCommand({ Bucket: bucket, Key: rep.imageUrl }),
+          { expiresIn: 900 }
+        );
+        return { ...rep, photoUrl: url };
+      } catch {
+        return rep;
+      }
+    })
+  );
 }

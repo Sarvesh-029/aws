@@ -36,6 +36,17 @@ vi.mock("@/lib/prisma", () => ({
           if (where?.status) {
             filtered = filtered.filter((r) => r.status === where.status);
           }
+          const vsFilter = where?.verificationStatus as
+            | string
+            | { in?: string[] }
+            | undefined;
+          if (typeof vsFilter === "string") {
+            filtered = filtered.filter((r) => r.verificationStatus === vsFilter);
+          } else if (vsFilter?.in) {
+            filtered = filtered.filter((r) =>
+              vsFilter.in!.includes(r.verificationStatus as string)
+            );
+          }
           const createdAtFilter = where?.createdAt as { gte?: Date } | undefined;
           if (createdAtFilter?.gte instanceof Date) {
             const gteMs = createdAtFilter.gte.getTime();
@@ -56,6 +67,17 @@ vi.mock("@/lib/prisma", () => ({
         if (where?.status) {
           filtered = filtered.filter((r) => r.status === where.status);
         }
+        const vsFilter = where?.verificationStatus as
+          | string
+          | { in?: string[] }
+          | undefined;
+        if (typeof vsFilter === "string") {
+          filtered = filtered.filter((r) => r.verificationStatus === vsFilter);
+        } else if (vsFilter?.in) {
+          filtered = filtered.filter((r) =>
+            vsFilter.in!.includes(r.verificationStatus as string)
+          );
+        }
         const createdAtFilter = where?.createdAt as { gte?: Date } | undefined;
         if (createdAtFilter?.gte instanceof Date) {
           const gteMs = createdAtFilter.gte.getTime();
@@ -68,12 +90,34 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
         return mockReports.find((r) => r.id === where.id) ?? null;
       }),
+      update: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: Record<string, unknown>;
+        }) => {
+          const idx = mockReports.findIndex((r) => r.id === where.id);
+          if (idx === -1) throw new Error("Not found");
+          mockReports[idx] = {
+            ...mockReports[idx],
+            ...data,
+            updatedAt: new Date(),
+          };
+          return mockReports[idx];
+        }
+      ),
     },
   },
 }));
 
 import { GET as getReports, POST as createReport } from "@/app/api/reports/route";
 import { GET as getReportById } from "@/app/api/reports/[id]/route";
+import { GET as adminGetReports } from "@/app/api/admin/reports/route";
+import { PATCH as adminApproveReport } from "@/app/api/admin/reports/[id]/approve/route";
+import { PATCH as adminRejectReport } from "@/app/api/admin/reports/[id]/reject/route";
+import { ADMIN_COOKIE_NAME, createAdminSessionToken } from "@/lib/admin-auth";
 
 describe("Feature 1: /api/reports", () => {
   beforeEach(() => {
@@ -100,6 +144,9 @@ describe("Feature 1: /api/reports", () => {
     expect(postJson.report.description).toBe("alert(1)Waterlogging near Dadar TT");
     expect(postJson.report.description).not.toContain("<script>");
     expect(postJson.report.status).toBe("active");
+    expect(postJson.report.verificationStatus).toBe("PENDING");
+    expect(postJson.report.verifiedBy).toBeUndefined();
+    expect(postJson.report.rejectionReason).toBeUndefined();
 
     // Public GET without auth
     const getReq = new NextRequest("http://localhost:3000/api/reports?type=waterlogging&limit=10");
@@ -148,7 +195,7 @@ describe("Feature 1: /api/reports", () => {
         imageUrl: null,
         status: "active",
         waterPresent: true,
-        verified: true,
+        verificationStatus: "VERIFIED",
         demoMode: false,
         createdAt: ts,
         updatedAt: ts,
@@ -182,7 +229,7 @@ describe("Feature 1: /api/reports", () => {
       imageUrl: null,
       status: "active",
       waterPresent: true,
-      verified: true,
+      verificationStatus: "VERIFIED",
       demoMode: false,
       createdAt: ts,
       updatedAt: ts,
@@ -195,5 +242,97 @@ describe("Feature 1: /api/reports", () => {
     expect(res.status).toBe(404);
     const json = await res.json();
     expect(json.error).toBe("Report not found.");
+  });
+
+  it("enforces admin auth and supports approve/reject workflow with public hiding of rejected", async () => {
+    process.env.ADMIN_SESSION_SECRET = "test-secret-key-for-vitest";
+
+    // Create a new report (must be PENDING)
+    const createReq = new NextRequest("http://localhost:3000/api/reports", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "1.2.3.9" },
+      body: JSON.stringify({
+        type: "waterlogging",
+        description: "Pending report for moderation",
+        latitude: 19.05,
+        longitude: 72.85,
+        severity: "high",
+      }),
+    });
+    const createRes = await createReport(createReq);
+    expect(createRes.status).toBe(201);
+    const { report: created } = await createRes.json();
+    expect(created.verificationStatus).toBe("PENDING");
+
+    // Unauthenticated admin call -> 401
+    const unauthReq = new NextRequest("http://localhost:3000/api/admin/reports?status=PENDING");
+    const unauthRes = await adminGetReports(unauthReq);
+    expect(unauthRes.status).toBe(401);
+
+    // Authenticated admin list -> sees PENDING report
+    const token = await createAdminSessionToken();
+    expect(token).toBeTruthy();
+    const authHeaders = { cookie: `${ADMIN_COOKIE_NAME}=${token}` };
+
+    const listReq = new NextRequest("http://localhost:3000/api/admin/reports?status=PENDING", {
+      headers: authHeaders,
+    });
+    const listRes = await adminGetReports(listReq);
+    expect(listRes.status).toBe(200);
+    const listJson = await listRes.json();
+    expect(listJson.reports).toHaveLength(1);
+
+    // Approve -> becomes VERIFIED
+    const approveReq = new NextRequest(
+      `http://localhost:3000/api/admin/reports/${created.id}/approve`,
+      { method: "PATCH", headers: authHeaders }
+    );
+    const approveRes = await adminApproveReport(approveReq, {
+      params: Promise.resolve({ id: created.id }),
+    });
+    expect(approveRes.status).toBe(200);
+    const approveJson = await approveRes.json();
+    expect(approveJson.report.verificationStatus).toBe("VERIFIED");
+    expect(approveJson.report.verifiedBy).toBe("admin");
+
+    // Reject with short reason -> 400
+    const badRejectReq = new NextRequest(
+      `http://localhost:3000/api/admin/reports/${created.id}/reject`,
+      {
+        method: "PATCH",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: JSON.stringify({ reason: "no" }),
+      }
+    );
+    const badRejectRes = await adminRejectReport(badRejectReq, {
+      params: Promise.resolve({ id: created.id }),
+    });
+    expect(badRejectRes.status).toBe(400);
+
+    // Reject with valid reason -> REJECTED and hidden from public API
+    const rejectReq = new NextRequest(
+      `http://localhost:3000/api/admin/reports/${created.id}/reject`,
+      {
+        method: "PATCH",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: JSON.stringify({ reason: "Spam submission" }),
+      }
+    );
+    const rejectRes = await adminRejectReport(rejectReq, {
+      params: Promise.resolve({ id: created.id }),
+    });
+    expect(rejectRes.status).toBe(200);
+    const rejectJson = await rejectRes.json();
+    expect(rejectJson.report.verificationStatus).toBe("REJECTED");
+
+    const pubListRes = await getReports(new NextRequest("http://localhost:3000/api/reports"));
+    const pubListJson = await pubListRes.json();
+    expect(pubListJson.reports).toHaveLength(0);
+
+    const pubByIdRes = await getReportById(
+      new NextRequest(`http://localhost:3000/api/reports/${created.id}`),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+    expect(pubByIdRes.status).toBe(404);
   });
 });

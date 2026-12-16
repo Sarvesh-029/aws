@@ -55,3 +55,16 @@ model Subscription {
 
   @@index([verified])
 }
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  room      String   @default("maharashtra")
+  nickname  String
+  body      String
+  ipHash    String
+  hidden    Boolean  @default(false)
+  flags     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([room, createdAt])
+}

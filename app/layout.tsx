@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +19,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full antialiased dark">
-      <body className="min-h-full flex flex-col bg-[#071022] text-slate-100">{children}</body>
+      <body className="min-h-full flex flex-col bg-[#071022] text-slate-100">
+        {children}
+        <Script
+          src="https://instantknowledgebot.com/widget.js"
+          data-bot="PQ8BF9UJNiEX"
+          strategy="lazyOnload"
+        />
+      </body>
     </html>
   );
 }

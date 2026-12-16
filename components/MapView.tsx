@@ -138,6 +138,8 @@ export default function MapView({
     medium: createPinIcon(RISK_COLORS.medium, "!"),
     high: createPinIcon(RISK_COLORS.high, "!"),
     severe: createPinIcon(RISK_COLORS.severe, "!"),
+    verified: createPinIcon("#22c55e", "✓"),
+    unverified: createPinIcon("#64748b", "?"),
     src: createPinIcon("#06b6d4", "S"),
     dst: createPinIcon("#a855f7", "D"),
     pin: createPinIcon("#38bdf8", "P"),
@@ -248,16 +250,20 @@ export default function MapView({
         {/* Flood Reports + 300m Flood Zones */}
         {reports.map((rep) => {
           const color = RISK_COLORS[rep.severity];
+          const isVerified = rep.verificationStatus === "VERIFIED";
           return (
             <div key={rep.id}>
-              {rep.verified && (
+              {isVerified && (
                 <Circle
                   center={[rep.lat, rep.lng]}
                   radius={300}
                   pathOptions={{ color, fillColor: color, fillOpacity: 0.22, weight: 1.5, dashArray: "4, 4" }}
                 />
               )}
-              <Marker position={[rep.lat, rep.lng]} icon={pinIcons[rep.severity]}>
+              <Marker
+                position={[rep.lat, rep.lng]}
+                icon={isVerified ? pinIcons.verified : pinIcons.unverified}
+              >
                 <Popup>
                   <div className="text-xs space-y-1.5 max-w-[200px]">
                     {(rep.photoUrl || rep.thumbnail || rep.imageUrl) && (
@@ -267,10 +273,21 @@ export default function MapView({
                         className="w-full h-24 object-cover rounded-md border border-slate-300"
                       />
                     )}
-                    <p className="font-bold text-slate-900">
-                      {riskLevelLabel(rep.severity, t)} ·{" "}
-                      {(rep.type || "waterlogging").replace("_", " ")}
-                    </p>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="font-bold text-slate-900">
+                        {riskLevelLabel(rep.severity, t)} ·{" "}
+                        {(rep.type || "waterlogging").replace("_", " ")}
+                      </p>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                          isVerified
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200 text-slate-700"
+                        }`}
+                      >
+                        {isVerified ? t.verifiedBadge : t.unverifiedBadge}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-slate-700">
                       {rep.description || rep.reason}
                     </p>

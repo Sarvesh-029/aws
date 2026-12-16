@@ -257,7 +257,7 @@ export default function HomePage() {
       hazardType: hr.hotspot.hazardType,
     }));
     const reportZones: HazardZone[] = reports
-      .filter((r) => r.verified)
+      .filter((r) => r.verificationStatus === "VERIFIED")
       .map((r) => ({
         id: r.id,
         name: "Reported Flood Zone",
@@ -417,7 +417,7 @@ export default function HomePage() {
             )}
 
             {activeTab === "precautions" && (
-              <PrecautionPanel cityLevel={focusedCityRisk.level} lang={lang} t={t} />
+              <PrecautionPanel cityLevel={focusedCityRisk.level} t={t} />
             )}
           </div>
         </aside>

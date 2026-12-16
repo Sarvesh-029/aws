@@ -8,19 +8,17 @@ import {
   Waves,
   XCircle,
 } from "lucide-react";
-import { riskLevelLabel, type Lang, type Translations } from "@/lib/i18n";
+import { riskLevelLabel, type Translations } from "@/lib/i18n";
 import { RISK_COLORS, type RiskLevel } from "@/lib/risk";
-import SafetyChat from "@/components/SafetyChat";
+import PrecautionChat from "@/components/PrecautionChat";
 
 interface PrecautionPanelProps {
   cityLevel: RiskLevel;
-  lang: Lang;
   t: Translations;
 }
 
 export default function PrecautionPanel({
   cityLevel,
-  lang,
   t,
 }: PrecautionPanelProps) {
   const dos = t.dosByRisk[cityLevel];
@@ -28,8 +26,10 @@ export default function PrecautionPanel({
   const color = RISK_COLORS[cityLevel];
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+    <div>
+      <PrecautionChat />
+      <div className="mt-6 space-y-4">
+        <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-cyan-400" />
@@ -84,9 +84,6 @@ export default function PrecautionPanel({
           ))}
         </ul>
       </div>
-
-      {/* AI Safety Assistant Chat */}
-      <SafetyChat cityLevel={cityLevel} lang={lang} t={t} />
 
       {/* River Flood Specific */}
       <div className="rounded-2xl bg-sky-950/30 border border-sky-500/30 p-4">
@@ -179,6 +176,7 @@ export default function PrecautionPanel({
             </span>
           </a>
         </div>
+      </div>
       </div>
     </div>
   );

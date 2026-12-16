@@ -447,12 +447,20 @@ export default function ReportPanel({
                       {(rep.type || "waterlogging").replace("_", " ")}
                     </span>
                     <span
-                      className={`text-[10px] font-medium inline-flex items-center gap-1 ${
-                        rep.verified ? "text-emerald-300" : "text-amber-300"
+                      className={`text-[10px] font-medium inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                        rep.verificationStatus === "VERIFIED"
+                          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                          : "bg-slate-700/70 text-slate-300 border border-slate-600/60"
                       }`}
                     >
-                      {rep.verified && <CheckCircle2 className="w-3 h-3" />}
-                      {rep.status === "resolved" ? "Resolved" : rep.verified ? t.verifiedBadge : t.unverifiedBadge}
+                      {rep.verificationStatus === "VERIFIED" && (
+                        <CheckCircle2 className="w-3 h-3" />
+                      )}
+                      {rep.status === "resolved"
+                        ? "Resolved"
+                        : rep.verificationStatus === "VERIFIED"
+                          ? t.verifiedBadge
+                          : t.unverifiedBadge}
                     </span>
                   </div>
                   <p className="text-xs text-slate-200 mt-1 line-clamp-2">

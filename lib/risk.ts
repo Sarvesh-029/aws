@@ -135,7 +135,7 @@ export function computeHotspotRisk(
 ): HotspotRisk {
   const nearbyVerifiedReports = reports.filter(
     (r) =>
-      r.verified &&
+      r.verificationStatus === "VERIFIED" &&
       haversineMeters(
         { lat: hotspot.lat, lng: hotspot.lng },
         { lat: r.lat, lng: r.lng }
